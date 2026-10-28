@@ -1,0 +1,13 @@
+app:
+  cors:
+    origens: ${CORS_ORIGINS:http://localhost:5173}
+  internal:
+    chave: ${INTERNAL_KEY:dev-internal-key}
+
+antifraude:
+  # Em dev a análise é disparada manualmente (POST /api/fraude/analises) por padrão.
+  agendamento-habilitado: ${ANTIFRAUDE_AGENDAMENTO:false}
+
+logging:
+  level:
+    com.api.orangesentinel: DEBUG

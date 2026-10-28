@@ -1,0 +1,131 @@
+# OrangeSentinel Motor
+
+**Motor antifraude** do OrangeSentinel: monta a rede de transferências em memória (JGraphT) e gera um score de risco
+explicável de 0 a 100 por conta, para detectar **contas laranja** (mule accounts) usadas em golpes de Pix. Também
+guarda os alertas, os parâmetros do modelo e o simulador de dados.
+
+| Serviço | Responsabilidade | Repositório |
+|---|---|---|
+| auth | Usuários, login, emissão do JWT (RS256 + JWKS) | `oranges-sentinel-auth` |
+| banco | Contas, chaves Pix, transações, extrato | `oranges-sentinel` |
+| **motor** (este) | Grafo, score, alertas, parâmetros, simulador | `oranges-sentinel-motor` |
+| frontend | Interface Vue.js | `oranges-sentinel-frontend` |
+
+O motor **não tem acesso aos dados do banco**: conta e usuário aparecem aqui só como ids. Tudo o que precisa das
+contas ele busca pela API interna do banco.
+
+## Como o motor conversa com os outros serviços
+
+```
+cliente ──Pix──▶ banco ──POST /internal/avaliacoes/pix──▶ motor      (cada Pix, em tempo real)
+                  ▲                                         │
+                  └── PUT /internal/contas/riscos ◀─────────┘      (análise completa, a cada 15 min)
+analista ─PATCH /api/fraude/alertas/{id}─▶ motor ──POST /internal/contas/{id}/decisao-fraude──▶ banco
+```
+
+- **Pix em tempo real:** o banco envia o status das duas contas e os recebimentos recentes da origem; o motor decide
+  (`APROVAR`, `APROVAR_COM_ALERTA`, `RETER`, `RECUSAR`) com os parâmetros vigentes e abre o alerta quando for o caso.
+  Se o motor estiver fora do ar o banco aprova o Pix (*fail-open*) e a análise em lote pega depois.
+- **Análise em lote:** busca os Pix e saques da janela no banco, calcula as métricas (fan-in/out, taxa e velocidade
+  de repasse, ciclos, betweenness, PageRank, idade da conta), aplica o modelo e devolve o risco ao banco, que
+  suspende as contas laranja.
+- **Decisão do analista:** quem bloqueia a conta e estorna os Pix retidos é o **banco**, dono do dinheiro. O alerta só
+  é marcado como resolvido depois que o banco confirma; se ele falhar o alerta continua aberto (HTTP 502).
+- **Tokens:** valida os JWT do auth pela chave pública em `AUTH_JWKS_URI`. Chamadas entre serviços usam
+  `/internal/**` com o header `X-Internal-Key` (`INTERNAL_KEY`, igual nos três serviços).
+
+## Como o motor funciona
+
+### 1. Grafo
+- **Vértices**: contas. **Arestas direcionadas**: cada Pix concluído (valor + timestamp), dentro de uma janela
+  configurável (padrão: 30 dias).
+- Um **multigrafo** guarda cada transação; um **grafo agregado** (uma aresta por par, peso = soma) é usado para
+  graus, ciclos e centralidade.
+- Saques não viram aresta (o dinheiro sai do banco), mas contam como repasse.
+
+### 2. Métricas por conta
+| Métrica | O que indica |
+|---|---|
+| **Fan-in** (in-degree distinto) | Padrão funil: muitas vítimas pagando a mesma conta |
+| **Fan-out** (out-degree distinto) | Padrão dispersão: uma conta espalhando valores |
+| **Taxa de repasse** `min(recebido, enviado) / max(...)` | A conta não retém saldo |
+| **Velocidade de repasse** (FIFO: Δt entre entrada e saída) | Mediana do tempo parado e % do valor repassado em até N min |
+| **Ciclos** (SCC + DFS limitada + coerência temporal) | Dinheiro dando a volta A → B → C → A em poucas horas |
+| **Betweenness / PageRank** | Intermediários críticos da rede |
+| **Idade da conta** | Contas recém-abertas movimentando dinheiro de terceiros |
+
+### 3. Score
+**Regressão logística simplificada** com pesos editáveis:
+`score = round(100 · σ(b0 + Σ wᵢ·xᵢ))`, com as features normalizadas em [0, 1]. Em seguida, uma **árvore de
+decisão** cobre os padrões inequívocos (ciclo de lavagem, funil clássico, conta de passagem) e limita contas com
+pouca evidência. Toda análise guarda a **contribuição de cada feature** e **motivos em linguagem natural**.
+
+| Score | Classificação | Efeito |
+|---|---|---|
+| < 50 | `NORMAL` | — |
+| 50–79 | `SUSPEITA` | Aparece no ranking |
+| ≥ 80 | `LARANJA` | O banco suspende a conta (`SOB_ANALISE`) e o motor abre um alerta |
+
+### 4. Análise híbrida
+- **Tempo real (a cada Pix, chamado pelo banco)**, sem montar o grafo: destino bloqueado → `RECUSADA`; destino sinalizado como laranja
+  → `RETIDA` (bloqueio cautelar); origem que acabou de receber de várias contas e repassa tudo → aprova e gera alerta.
+- **Completa (grafo inteiro)**: agendada (`ANTIFRAUDE_CRON`, padrão a cada 15 min) ou sob demanda via
+  `POST /api/fraude/analises`.
+- **Decisão do analista** (`PATCH /api/fraude/alertas/{id}`): `CONFIRMADO` bloqueia a conta e **estorna** os Pix
+  retidos às vítimas; `FALSO_POSITIVO` reativa a conta e libera os valores.
+
+## Endpoints
+
+| Método | Rota | Perfil |
+|---|---|---|
+| GET | `/api/fraude/contas`, `/api/fraude/contas/{id}`, `/api/fraude/contas/{id}/grafo` | analista |
+| GET/POST | `/api/fraude/analises` · GET `/api/fraude/ciclos` | analista |
+| GET/PATCH | `/api/fraude/alertas`, `/api/fraude/alertas/{id}` | analista |
+| GET/PUT | `/api/admin/parametros-risco` | admin |
+| POST/DELETE | `/api/admin/simulacao` · GET `/api/admin/simulacao/avaliacao` | admin |
+| POST | `/internal/avaliacoes/pix` | interno (`X-Internal-Key`) |
+
+O simulador cria os clientes no auth, as contas e transações no banco, e guarda aqui o rótulo verdadeiro de cada
+conta para calcular precisão, recall e F1 do modelo.
+
+## Roteiro de demonstração
+
+1. Faça login como admin no **auth** (`POST /api/auth/login`) e use o token no **Authorize** do Swagger do motor.
+2. Gere dados: `POST /api/admin/simulacao` com `{"seed": 42}` (clientes normais, empresas e redes de funil,
+   dispersão, cadeia e ciclo). O motor cria os usuários no auth e as contas e transações no banco.
+3. Rode o motor: `POST /api/fraude/analises`.
+4. Veja a qualidade: `GET /api/admin/simulacao/avaliacao` (matriz de confusão, precisão, recall, F1 por cenário).
+5. Explore: `GET /api/fraude/contas?classificacao=LARANJA`, `GET /api/fraude/contas/{id}` (motivos),
+   `GET /api/fraude/contas/{id}/grafo` (nodes/edges prontos para Cytoscape.js ou D3), `GET /api/fraude/ciclos`.
+6. Tempo real: cadastre um cliente no auth, deposite no banco e faça um Pix para a chave de uma laranja
+   (`sim{idx}.{seed}@orangesentinel.sim`): o Pix volta `RETIDA`.
+7. Resolva o alerta em `PATCH /api/fraude/alertas/{id}` com `{"decisao": "CONFIRMADO"}` e veja o estorno no extrato
+   do cliente no banco.
+
+Todos os usuários simulados têm a senha `simulado123`. Para recomeçar: `DELETE /api/admin/simulacao`.
+
+## Rodando localmente
+
+```bash
+docker compose up -d     # Postgres em localhost:5434
+./mvnw spring-boot:run   # perfil dev, Swagger em :8082/swagger-ui.html
+./mvnw test              # integração pula sozinha sem Docker
+```
+
+Em dev os serviços esperam: auth em `:8081`, banco em `:8080`, motor em `:8082`, com a chave interna
+`dev-internal-key`. Os testes usam banco e auth falsos em memória.
+
+## Deploy (Render + Supabase)
+
+1. Web Service a partir do `Dockerfile`, região **Virginia (US East)**.
+2. Variáveis de `.env.example` (no mínimo `DATABASE_URL`, `DB_USER`, `DB_PASSWORD`, `AUTH_JWKS_URI`, `INTERNAL_KEY`,
+   `BANCO_URL`, `AUTH_URL`).
+3. Health check em `/actuator/health`. O Flyway cria o schema `motor` na primeira inicialização.
+
+## Limitações conhecidas
+
+- Os pesos do modelo são definidos manualmente (não treinados) e o simulador gera padrões bem separados do
+  comportamento normal, então as métricas de avaliação saem altas.
+- Os ciclos da última análise ficam em memória (somem ao reiniciar; os scores ficam no banco).
+- O grafo é reconstruído em memória a cada análise: adequado para milhares de contas.
+- Pix em tempo real usam só os recebimentos dos últimos 60 minutos da conta de origem.

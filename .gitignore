@@ -1,0 +1,10 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+.idea
+*.iml
+.vscode/
+.env
+*.pem
+CLAUDE.md
+.claude/settings.local.json
