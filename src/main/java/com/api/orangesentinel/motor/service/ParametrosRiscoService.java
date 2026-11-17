@@ -32,7 +32,7 @@ public class ParametrosRiscoService {
 	}
 
 	@Transactional
-	public ParametrosRisco atualizar(ParametrosRiscoRequest req) {
+	public ParametrosRisco atualizar(ParametrosRiscoRequest req, String autor) {
 		if (req.limiarSuspeita() >= req.limiarLaranja()) {
 			throw new RegraNegocioException("limiarSuspeita deve ser menor que limiarLaranja");
 		}
@@ -53,6 +53,7 @@ public class ParametrosRiscoService {
 		p.setCicloJanelaHoras(req.cicloJanelaHoras());
 		p.setMinTransacoes(req.minTransacoes());
 		p.setAtualizadoEm(Instant.now());
+		p.setAtualizadoPor(autor);
 		return p;
 	}
 

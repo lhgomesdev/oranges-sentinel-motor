@@ -4,7 +4,7 @@ spring:
   profiles:
     default: dev
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5434/orangesentinel}
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/orangesentinel}
     username: ${DB_USER:orangesentinel}
     password: ${DB_PASSWORD:orangesentinel}
     hikari:

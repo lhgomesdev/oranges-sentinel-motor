@@ -68,6 +68,10 @@ public class ParametrosRisco {
 	@Column(name = "atualizado_em", nullable = false)
 	private Instant atualizadoEm;
 
+	/** Nome de quem fez a última alteração (null enquanto valerem os valores padrão da migration). */
+	@Column(name = "atualizado_por", length = 120)
+	private String atualizadoPor;
+
 	protected ParametrosRisco() {
 	}
 
@@ -201,6 +205,14 @@ public class ParametrosRisco {
 
 	public void setAtualizadoEm(Instant atualizadoEm) {
 		this.atualizadoEm = atualizadoEm;
+	}
+
+	public String getAtualizadoPor() {
+		return atualizadoPor;
+	}
+
+	public void setAtualizadoPor(String atualizadoPor) {
+		this.atualizadoPor = atualizadoPor;
 	}
 
 }

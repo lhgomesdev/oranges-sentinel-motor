@@ -23,14 +23,15 @@ public final class ParametrosDtos {
 	public record ParametrosRiscoResponse(double intercepto, double pesoFanIn, double pesoFanOut,
 			double pesoTaxaRepasse, double pesoRepasseRapido, double pesoCiclo, double pesoCentralidade,
 			double pesoContaNova, int limiarSuspeita, int limiarLaranja, int janelaDias, int repasseRapidoMinutos,
-			int cicloMaxComprimento, int cicloJanelaHoras, int minTransacoes, Instant atualizadoEm) {
+			int cicloMaxComprimento, int cicloJanelaHoras, int minTransacoes, Instant atualizadoEm,
+			String atualizadoPor) {
 
 		public static ParametrosRiscoResponse of(ParametrosRisco p) {
 			return new ParametrosRiscoResponse(p.getIntercepto(), p.getPesoFanIn(), p.getPesoFanOut(),
 					p.getPesoTaxaRepasse(), p.getPesoRepasseRapido(), p.getPesoCiclo(), p.getPesoCentralidade(),
 					p.getPesoContaNova(), p.getLimiarSuspeita(), p.getLimiarLaranja(), p.getJanelaDias(),
 					p.getRepasseRapidoMinutos(), p.getCicloMaxComprimento(), p.getCicloJanelaHoras(),
-					p.getMinTransacoes(), p.getAtualizadoEm());
+					p.getMinTransacoes(), p.getAtualizadoEm(), p.getAtualizadoPor());
 		}
 
 	}
