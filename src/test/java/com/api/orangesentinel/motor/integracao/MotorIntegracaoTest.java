@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -233,6 +234,28 @@ class MotorIntegracaoTest {
 		mvc.perform(json(post("/internal/avaliacoes/pix"), null, pixParaLaranja())).andExpect(status().isForbidden());
 		mvc.perform(json(post("/internal/avaliacoes/pix").header("X-Internal-Key", "errada"), null, pixParaLaranja()))
 			.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void analistaConsultaParametrosMasSoAdminAltera() throws Exception {
+		String analista = token(2, "ANALISTA", "Ana");
+		String admin = token(1, "ADMIN", "Admin Teste");
+		String atuais = mvc.perform(autenticado(get("/api/fraude/parametros-risco"), analista))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.limiarLaranja").isNumber())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		mvc.perform(autenticado(get("/api/fraude/parametros-risco"), token(3, "CLIENTE", "Cliente")))
+			.andExpect(status().isForbidden());
+		mvc.perform(json(put("/api/admin/parametros-risco"), analista, atuais)).andExpect(status().isForbidden());
+
+		// A alteração registra quem a fez, e o analista passa a ver o autor
+		mvc.perform(json(put("/api/admin/parametros-risco"), admin, atuais))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.atualizadoPor").value("Admin Teste"));
+		mvc.perform(autenticado(get("/api/fraude/parametros-risco"), analista))
+			.andExpect(jsonPath("$.atualizadoPor").value("Admin Teste"));
 	}
 
 	@Test

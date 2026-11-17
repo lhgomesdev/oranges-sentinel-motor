@@ -107,7 +107,7 @@ Todos os usuários simulados têm a senha `simulado123`. Para recomeçar: `DELET
 ## Rodando localmente
 
 ```bash
-docker compose up -d     # Postgres em localhost:5434
+# PostgreSQL compartilhado: suba com `docker compose up -d` no repositório do banco (localhost:5432)
 ./mvnw spring-boot:run   # perfil dev, Swagger em :8082/swagger-ui.html
 ./mvnw test              # integração pula sozinha sem Docker
 ```
