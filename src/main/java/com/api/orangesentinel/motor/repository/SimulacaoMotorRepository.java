@@ -24,7 +24,7 @@ public class SimulacaoMotorRepository {
 	}
 
 	public void inserirRotulos(List<Object[]> linhas) {
-		String sql = "insert into rotulo_simulacao (conta_id, eh_laranja, cenario) values (?, ?, ?)";
+		String sql = "insert into rotulo_simulacao (conta_id, eh_laranja, cenario, rede) values (?, ?, ?, ?)";
 		for (int i = 0; i < linhas.size(); i += TAMANHO_LOTE) {
 			jdbc.batchUpdate(sql, new ArrayList<>(linhas.subList(i, Math.min(linhas.size(), i + TAMANHO_LOTE))));
 		}
