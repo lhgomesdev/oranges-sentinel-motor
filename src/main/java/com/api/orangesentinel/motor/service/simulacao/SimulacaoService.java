@@ -2,6 +2,9 @@ package com.api.orangesentinel.motor.service.simulacao;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.Map;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -20,6 +23,9 @@ import com.api.orangesentinel.motor.client.BancoDtos.ContaInfo;
 import com.api.orangesentinel.motor.client.BancoDtos.ContaSimulada;
 import com.api.orangesentinel.motor.client.BancoDtos.TransacaoSimulada;
 import com.api.orangesentinel.motor.dto.SimulacaoDtos.AvaliacaoResponse;
+import com.api.orangesentinel.motor.dto.SimulacaoDtos.EventoRede;
+import com.api.orangesentinel.motor.dto.SimulacaoDtos.NoRede;
+import com.api.orangesentinel.motor.dto.SimulacaoDtos.RedeSimulacaoResponse;
 import com.api.orangesentinel.motor.dto.SimulacaoDtos.SimulacaoRequest;
 import com.api.orangesentinel.motor.dto.SimulacaoDtos.SimulacaoResponse;
 import com.api.orangesentinel.motor.exception.ConflitoException;
@@ -42,6 +48,9 @@ public class SimulacaoService {
 
 	/** Senha de todos os usuários simulados (permite logar como um deles para explorar o banco). */
 	public static final String SENHA_SIMULADOS = "simulado123";
+
+	/** Maior histórico que o simulador gera (limite de {@code dias} na requisição). */
+	private static final int HISTORICO_MAXIMO_DIAS = 90;
 
 	private final SimulacaoMotorRepository repository;
 
@@ -113,7 +122,7 @@ public class SimulacaoService {
 
 		List<Object[]> rotulos = new ArrayList<>(n);
 		for (ContaSim c : dados.contas()) {
-			rotulos.add(new Object[] { contaIds.get(c.idx()), c.cenario().isLaranja(), c.cenario().name() });
+			rotulos.add(new Object[] { contaIds.get(c.idx()), c.cenario().isLaranja(), c.cenario().name(), c.rede() });
 		}
 		repository.inserirRotulos(rotulos);
 
@@ -144,6 +153,42 @@ public class SimulacaoService {
 					c == null ? null : c.classificacaoRisco()));
 		}
 		return AvaliacaoCalculator.avaliar(amostras);
+	}
+
+	/**
+	 * Contas simuladas e seus movimentos (Pix entre elas e saques), em ordem cronológica. Pix envolvendo contas reais
+	 * ficam de fora: a visualização mostra só a rede gerada. Busca desde o maior histórico que o simulador aceita.
+	 */
+	@Transactional(readOnly = true)
+	public RedeSimulacaoResponse rede() {
+		List<RotuloSimulacao> rotulos = rotuloRepository.findAll();
+		Map<Long, ContaInfo> contas = bancoClient.contas(rotulos.stream().map(RotuloSimulacao::getContaId).toList())
+			.stream()
+			.collect(java.util.stream.Collectors.toMap(ContaInfo::id, java.util.function.Function.identity()));
+		List<NoRede> nos = rotulos.stream()
+			.filter(r -> contas.containsKey(r.getContaId()))
+			.map(r -> {
+				ContaInfo c = contas.get(r.getContaId());
+				return new NoRede(r.getContaId(), c.titular(), r.getCenario(), r.isEhLaranja(), r.getRede(), c.status(),
+						c.scoreRisco(), c.classificacaoRisco());
+			})
+			.toList();
+
+		Instant desde = Instant.now().minus(HISTORICO_MAXIMO_DIAS + 1, ChronoUnit.DAYS);
+		List<EventoRede> eventos = new ArrayList<>();
+		bancoClient.arestasPix(desde)
+			.stream()
+			.filter(a -> contas.containsKey(a.origem()) && contas.containsKey(a.destino()))
+			.forEach(a -> eventos.add(new EventoRede("PIX", a.origem(), a.destino(), a.valor(), a.timestamp())));
+		bancoClient.saques(desde)
+			.stream()
+			.filter(m -> contas.containsKey(m.contaId()))
+			.forEach(m -> eventos.add(new EventoRede("SAQUE", m.contaId(), null, m.valor(), m.timestamp())));
+		eventos.sort(Comparator.comparing(EventoRede::timestamp));
+
+		Instant inicio = eventos.isEmpty() ? null : eventos.getFirst().timestamp();
+		Instant fim = eventos.isEmpty() ? null : eventos.getLast().timestamp();
+		return new RedeSimulacaoResponse(inicio, fim, nos, eventos);
 	}
 
 	/**

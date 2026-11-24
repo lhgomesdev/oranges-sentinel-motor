@@ -40,7 +40,8 @@ public final class GeradorSimulacao {
 			int ciclos, int dias) {
 	}
 
-	public record ContaSim(int idx, String nome, CenarioSimulacao cenario, Instant criadaEm) {
+	/** {@code rede}: número do esquema de fraude a que a conta pertence (null para contas legítimas). */
+	public record ContaSim(int idx, String nome, CenarioSimulacao cenario, Instant criadaEm, Integer rede) {
 	}
 
 	/** {@code origem}/{@code destino} são índices em {@link DadosSimulados#contas()} (null = fora do banco). */
@@ -83,6 +84,9 @@ public final class GeradorSimulacao {
 	private final List<Integer> empregadores = new ArrayList<>();
 
 	private final List<Integer> comercios = new ArrayList<>();
+
+	/** Contador dos esquemas de fraude gerados (identifica cada rede na visualização). */
+	private int redes;
 
 	private GeradorSimulacao(Parametros p, Instant agora) {
 		this.p = p;
@@ -137,8 +141,12 @@ public final class GeradorSimulacao {
 	}
 
 	private int novaConta(String nome, CenarioSimulacao cenario, Instant criadaEm) {
+		return novaConta(nome, cenario, criadaEm, null);
+	}
+
+	private int novaConta(String nome, CenarioSimulacao cenario, Instant criadaEm, Integer rede) {
 		int idx = contas.size();
-		contas.add(new ContaSim(idx, nome, cenario, criadaEm));
+		contas.add(new ContaSim(idx, nome, cenario, criadaEm, rede));
 		return idx;
 	}
 
@@ -197,11 +205,12 @@ public final class GeradorSimulacao {
 	/** Vítimas → laranja(s) → repasse em minutos para conta coletora ou saque. */
 	private void gerarFunil() {
 		Instant ataque = inicioAtaque();
-		int coletora = novaConta(pessoa(), CenarioSimulacao.FUNIL, ataque.minus(dias(2, 12)));
+		int rede = ++redes;
+		int coletora = novaConta(pessoa(), CenarioSimulacao.FUNIL, ataque.minus(dias(2, 12)), rede);
 		int nLaranjas = 1 + rnd.nextInt(2);
 		List<Integer> laranjas = new ArrayList<>();
 		for (int i = 0; i < nLaranjas; i++) {
-			laranjas.add(novaConta(pessoa(), CenarioSimulacao.FUNIL, ataque.minus(dias(1, 10))));
+			laranjas.add(novaConta(pessoa(), CenarioSimulacao.FUNIL, ataque.minus(dias(1, 10)), rede));
 		}
 		for (Integer vitima : sortearDistintos(clientes, 8 + rnd.nextInt(13), -1)) {
 			int laranja = laranjas.get(rnd.nextInt(laranjas.size()));
@@ -223,10 +232,11 @@ public final class GeradorSimulacao {
 	/** Conta recebe valores altos e dispersa em rodadas para várias laranjas, que sacam em seguida. */
 	private void gerarDispersao() {
 		Instant ataque = inicioAtaque();
-		int origem = novaConta(pessoa(), CenarioSimulacao.DISPERSAO, ataque.minus(dias(2, 12)));
+		int rede = ++redes;
+		int origem = novaConta(pessoa(), CenarioSimulacao.DISPERSAO, ataque.minus(dias(2, 12)), rede);
 		List<Integer> laranjas = new ArrayList<>();
 		for (int i = 0, n = 5 + rnd.nextInt(6); i < n; i++) {
-			laranjas.add(novaConta(pessoa(), CenarioSimulacao.DISPERSAO, ataque.minus(dias(1, 10))));
+			laranjas.add(novaConta(pessoa(), CenarioSimulacao.DISPERSAO, ataque.minus(dias(1, 10)), rede));
 		}
 		int rodadas = 2 + rnd.nextInt(2);
 		Instant t = ataque;
@@ -252,10 +262,11 @@ public final class GeradorSimulacao {
 	/** Vítimas → A → B → C (→ D → E) com saltos de minutos (layering) e saque no último elo. */
 	private void gerarCadeia() {
 		Instant ataque = inicioAtaque();
+		int rede = ++redes;
 		int tamanho = 3 + rnd.nextInt(3);
 		List<Integer> elos = new ArrayList<>();
 		for (int i = 0; i < tamanho; i++) {
-			elos.add(novaConta(pessoa(), CenarioSimulacao.CADEIA, ataque.minus(dias(1, 12))));
+			elos.add(novaConta(pessoa(), CenarioSimulacao.CADEIA, ataque.minus(dias(1, 12)), rede));
 		}
 		int rodadas = 2 + rnd.nextInt(2);
 		Instant t = ataque;
@@ -282,10 +293,11 @@ public final class GeradorSimulacao {
 	/** A → B → C (→ D) → A, repetido algumas vezes em poucas horas. */
 	private void gerarCiclo() {
 		Instant ataque = inicioAtaque();
+		int rede = ++redes;
 		int tamanho = 3 + rnd.nextInt(3);
 		List<Integer> membros = new ArrayList<>();
 		for (int i = 0; i < tamanho; i++) {
-			membros.add(novaConta(pessoa(), CenarioSimulacao.CICLO, ataque.minus(dias(3, 20))));
+			membros.add(novaConta(pessoa(), CenarioSimulacao.CICLO, ataque.minus(dias(3, 20)), rede));
 		}
 		BigDecimal valor = valor(5000, 20000);
 		Instant cursor = ataque;

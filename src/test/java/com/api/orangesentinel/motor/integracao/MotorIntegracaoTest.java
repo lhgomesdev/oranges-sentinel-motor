@@ -116,6 +116,22 @@ class MotorIntegracaoTest {
 		assertThat(banco.contas).isNotEmpty();
 		assertThat(banco.transacoes).isNotEmpty();
 
+		// Rede para a reprodução animada: só ADMIN; contas de fraude agrupadas por esquema, eventos em ordem
+		mvc.perform(autenticado(get("/api/admin/simulacao/rede"), analista)).andExpect(status().isForbidden());
+		String rede = mvc.perform(autenticado(get("/api/admin/simulacao/rede"), admin))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.nos.length()").value(banco.contas.size()))
+			.andExpect(jsonPath("$.nos[?(@.cenario == 'FUNIL' && @.rede == null)]").isEmpty())
+			.andExpect(jsonPath("$.nos[?(@.cenario == 'CLIENTE_NORMAL' && @.rede != null)]").isEmpty())
+			.andExpect(jsonPath("$.eventos[?(@.tipo == 'SAQUE' && @.destino == null)]").isNotEmpty())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+		List<String> instantes = JsonPath.read(rede, "$.eventos[*].timestamp");
+		assertThat(instantes).isNotEmpty().isSortedAccordingTo(java.util.Comparator.comparing(java.time.Instant::parse));
+		assertThat(JsonPath.<List<Object>>read(rede, "$.nos[?(@.rede != null)].rede").stream().distinct())
+			.hasSize(5);
+
 		mvc.perform(autenticado(post("/api/fraude/analises"), analista))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.laranjas").value(org.hamcrest.Matchers.greaterThan(0)))

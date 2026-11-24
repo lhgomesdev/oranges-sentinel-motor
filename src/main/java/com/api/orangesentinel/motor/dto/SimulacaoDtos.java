@@ -1,9 +1,12 @@
 package com.api.orangesentinel.motor.dto;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 
 import com.api.orangesentinel.motor.model.enums.CenarioSimulacao;
 import com.api.orangesentinel.motor.model.enums.Classificacao;
+import com.api.orangesentinel.motor.model.enums.StatusConta;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -52,6 +55,19 @@ public final class SimulacaoDtos {
 	public record AvaliacaoResponse(int contasAvaliadas, int laranjasReais, MetricasClassificacao laranja,
 			MetricasClassificacao suspeitaOuMais, List<ResumoCenario> porCenario,
 			List<ErroClassificacao> falsosPositivos, List<ErroClassificacao> falsosNegativos) {
+	}
+
+	/** Conta da rede simulada, com o rótulo verdadeiro e o risco atual calculado pelo motor (null se não analisada). */
+	public record NoRede(Long id, String titular, CenarioSimulacao cenario, boolean ehLaranja, Integer rede,
+			StatusConta status, Integer score, Classificacao classificacao) {
+	}
+
+	/** Movimento da rede: Pix entre duas contas simuladas ou saque ({@code destino} null). */
+	public record EventoRede(String tipo, Long origem, Long destino, BigDecimal valor, Instant timestamp) {
+	}
+
+	/** Rede gerada pelo simulador, com os eventos em ordem cronológica, para a reprodução animada no painel. */
+	public record RedeSimulacaoResponse(Instant inicio, Instant fim, List<NoRede> nos, List<EventoRede> eventos) {
 	}
 
 }

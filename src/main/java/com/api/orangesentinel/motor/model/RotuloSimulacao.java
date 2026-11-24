@@ -27,6 +27,9 @@ public class RotuloSimulacao {
 	@Column(nullable = false, length = 30)
 	private CenarioSimulacao cenario;
 
+	/** Número do esquema de fraude (null para contas legítimas). */
+	private Integer rede;
+
 	protected RotuloSimulacao() {
 	}
 
@@ -46,6 +49,10 @@ public class RotuloSimulacao {
 
 	public CenarioSimulacao getCenario() {
 		return cenario;
+	}
+
+	public Integer getRede() {
+		return rede;
 	}
 
 }

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.api.orangesentinel.motor.dto.SimulacaoDtos.AvaliacaoResponse;
+import com.api.orangesentinel.motor.dto.SimulacaoDtos.RedeSimulacaoResponse;
 import com.api.orangesentinel.motor.dto.SimulacaoDtos.SimulacaoRequest;
 import com.api.orangesentinel.motor.dto.SimulacaoDtos.SimulacaoResponse;
 import com.api.orangesentinel.motor.service.simulacao.SimulacaoService;
@@ -49,6 +50,12 @@ public class SimulacaoController {
 	@Operation(summary = "Precisão, recall e F1 do motor contra o rótulo verdadeiro das contas simuladas")
 	public AvaliacaoResponse avaliacao() {
 		return service.avaliar();
+	}
+
+	@GetMapping("/rede")
+	@Operation(summary = "Contas simuladas e seus Pix e saques em ordem cronológica (reprodução animada da rede)")
+	public RedeSimulacaoResponse rede() {
+		return service.rede();
 	}
 
 }
