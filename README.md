@@ -4,15 +4,25 @@
 explicável de 0 a 100 por conta, para detectar **contas laranja** (mule accounts) usadas em golpes de Pix. Também
 guarda os alertas, os parâmetros do modelo e o simulador de dados.
 
-| Serviço | Responsabilidade | Repositório |
-|---|---|---|
-| auth | Usuários, login, emissão do JWT (RS256 + JWKS) | `oranges-sentinel-auth` |
-| banco | Contas, chaves Pix, transações, extrato | `oranges-sentinel` |
-| **motor** (este) | Grafo, score, alertas, parâmetros, simulador | `oranges-sentinel-motor` |
-| frontend | Interface Vue.js | `oranges-sentinel-frontend` |
+## O sistema
+
+O OrangeSentinel é formado por quatro repositórios que funcionam em conjunto. Nenhum deles entrega o sistema
+sozinho.
+
+| Serviço | Responsabilidade | Repositório | Porta local |
+|---|---|---|---|
+| auth | Usuários, login, registro, emissão do JWT (RS256) e chaves públicas (JWKS) | [oranges-sentinel-auth](https://github.com/lhgomesdev/oranges-sentinel-auth) | 8081 |
+| banco | Contas, chaves Pix, depósito, saque, Pix e extrato | [oranges-sentinel](https://github.com/cauaperin/oranges-sentinel) | 8080 |
+| **motor** (este) | Grafo, score de risco, alertas, parâmetros e simulador | [oranges-sentinel-motor](https://github.com/lhgomesdev/oranges-sentinel-motor) | 8082 |
+| frontend | Interface web em Vue.js | [oranges-sentinel-frontend](https://github.com/lhgomesdev/oranges-sentinel-frontend) | 5173 |
+
+- **Aplicação no ar:** https://oranges-sentinel-frontend.onrender.com
+- No plano gratuito do Render os serviços hibernam após 15 min sem uso e levam até cerca de 3 min para acordar.
+  Abra o site e aguarde antes de demonstrar: se o motor não responder em 3 s, o banco aprova o Pix sem análise.
+- **Para rodar tudo localmente**, comece pelo [passo a passo no repositório do banco](https://github.com/cauaperin/oranges-sentinel#executando-localmente).
 
 O motor **não tem acesso aos dados do banco**: conta e usuário aparecem aqui só como ids. Tudo o que precisa das
-contas ele busca pela API interna do banco.
+contas ele busca pela [API interna do banco](https://github.com/cauaperin/oranges-sentinel#endpoints).
 
 ## Como o motor conversa com os outros serviços
 
@@ -81,8 +91,10 @@ pouca evidência. Toda análise guarda a **contribuição de cada feature** e **
 | GET | `/api/fraude/contas`, `/api/fraude/contas/{id}`, `/api/fraude/contas/{id}/grafo` | analista |
 | GET/POST | `/api/fraude/analises` · GET `/api/fraude/ciclos` | analista |
 | GET/PATCH | `/api/fraude/alertas`, `/api/fraude/alertas/{id}` | analista |
+| GET | `/api/fraude/parametros-risco` | analista |
 | GET/PUT | `/api/admin/parametros-risco` | admin |
-| POST/DELETE | `/api/admin/simulacao` · GET `/api/admin/simulacao/avaliacao` | admin |
+| POST/DELETE | `/api/admin/simulacao` | admin |
+| GET | `/api/admin/simulacao/avaliacao`, `/api/admin/simulacao/rede` | admin |
 | POST | `/internal/avaliacoes/pix` | interno (`X-Internal-Key`) |
 
 O simulador cria os clientes no auth, as contas e transações no banco, e guarda aqui o rótulo verdadeiro de cada
@@ -90,7 +102,7 @@ conta para calcular precisão, recall e F1 do modelo.
 
 ## Roteiro de demonstração
 
-1. Faça login como admin no **auth** (`POST /api/auth/login`) e use o token no **Authorize** do Swagger do motor.
+1. Faça login como admin no [**auth**](https://github.com/lhgomesdev/oranges-sentinel-auth) (`POST /api/auth/login`) e use o token no **Authorize** do Swagger do motor.
 2. Gere dados: `POST /api/admin/simulacao` com `{"seed": 42}` (clientes normais, empresas e redes de funil,
    dispersão, cadeia e ciclo). O motor cria os usuários no auth e as contas e transações no banco.
 3. Rode o motor: `POST /api/fraude/analises`.
@@ -106,8 +118,10 @@ Todos os usuários simulados têm a senha `simulado123`. Para recomeçar: `DELET
 
 ## Rodando localmente
 
+Pré-requisito: o PostgreSQL compartilhado do [repositório do banco](https://github.com/cauaperin/oranges-sentinel) no ar
+(`docker compose up -d`, em `localhost:5432`).
+
 ```bash
-# PostgreSQL compartilhado: suba com `docker compose up -d` no repositório do banco (localhost:5432)
 ./mvnw spring-boot:run   # perfil dev, Swagger em :8082/swagger-ui.html
 ./mvnw test              # integração pula sozinha sem Docker
 ```
