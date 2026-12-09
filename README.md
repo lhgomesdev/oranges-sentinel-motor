@@ -4,6 +4,10 @@
 explicável de 0 a 100 por conta, para detectar **contas laranja** (mule accounts) usadas em golpes de Pix. Também
 guarda os alertas, os parâmetros do modelo e o simulador de dados.
 
+![Java 27](https://img.shields.io/badge/Java_27-ED8B00?style=flat-square&logo=openjdk&logoColor=white) ![Spring Boot 4.1](https://img.shields.io/badge/Spring_Boot_4.1-6DB33F?style=flat-square&logo=springboot&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![JGraphT](https://img.shields.io/badge/JGraphT-E34F26?style=flat-square) [![CI](https://github.com/lhgomesdev/oranges-sentinel-motor/actions/workflows/ci.yml/badge.svg)](https://github.com/lhgomesdev/oranges-sentinel-motor/actions/workflows/ci.yml)
+
+![Fila de alertas: cada conta suspeita vem com o score e os motivos](docs/img/alertas.png)
+
 ## O sistema
 
 O OrangeSentinel é formado por quatro repositórios que funcionam em conjunto. Nenhum deles entrega o sistema
@@ -83,6 +87,20 @@ pouca evidência. Toda análise guarda a **contribuição de cada feature** e **
   `POST /api/fraude/analises`.
 - **Decisão do analista** (`PATCH /api/fraude/alertas/{id}`): `CONFIRMADO` bloqueia a conta e **estorna** os Pix
   retidos às vítimas; `FALSO_POSITIVO` reativa a conta e libera os valores.
+
+### Resultado no simulador
+
+| Métrica (no simulador) | Valor |
+|---|---|
+| Recall (laranjas encontradas) | **0,96** |
+| Precisão (alertas que eram mesmo laranjas) | **1,00** |
+| Fluxo ponta a ponta verificado | cadastro → Pix → análise → Pix retido → decisão do analista → estorno |
+
+> Os pesos do score são definidos à mão (não treinados) e o simulador gera padrões bem separados do comportamento
+> normal, por isso as métricas saem altas. Com dados reais seriam menores; o valor está em o score ser **explicável**:
+> cada alerta diz por que a conta é suspeita.
+
+![Simulador: gera clientes normais e redes de funil, dispersão, cadeia e ciclo](docs/img/simulador.png)
 
 ## Endpoints
 
