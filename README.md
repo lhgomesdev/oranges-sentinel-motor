@@ -6,6 +6,8 @@ guarda os alertas, os parâmetros do modelo e o simulador de dados.
 
 ![Java 27](https://img.shields.io/badge/Java_27-ED8B00?style=flat-square&logo=openjdk&logoColor=white) ![Spring Boot 4.1](https://img.shields.io/badge/Spring_Boot_4.1-6DB33F?style=flat-square&logo=springboot&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![JGraphT](https://img.shields.io/badge/JGraphT-E34F26?style=flat-square) [![CI](https://github.com/lhgomesdev/oranges-sentinel-motor/actions/workflows/ci.yml/badge.svg)](https://github.com/lhgomesdev/oranges-sentinel-motor/actions/workflows/ci.yml)
 
+![A rede de transferências ao longo de 30 dias, as contas laranja aparecendo, a fila de alertas e os motivos do score](docs/img/demo.gif)
+
 ![Fila de alertas: cada conta suspeita vem com o score e os motivos](docs/img/alertas.png)
 
 ## O sistema
@@ -20,9 +22,6 @@ sozinho.
 | **motor** (este) | Grafo, score de risco, alertas, parâmetros e simulador | [oranges-sentinel-motor](https://github.com/lhgomesdev/oranges-sentinel-motor) | 8082 |
 | frontend | Interface web em Vue.js | [oranges-sentinel-frontend](https://github.com/lhgomesdev/oranges-sentinel-frontend) | 5173 |
 
-- **Aplicação no ar:** https://oranges-sentinel-frontend.onrender.com
-- No plano gratuito do Render os serviços hibernam após 15 min sem uso e levam até cerca de 3 min para acordar.
-  Abra o site e aguarde antes de demonstrar: se o motor não responder em 3 s, o banco aprova o Pix sem análise.
 - **Para rodar tudo localmente**, comece pelo [passo a passo no repositório do banco](https://github.com/cauaperin/oranges-sentinel#executando-localmente).
 
 O motor **não tem acesso aos dados do banco**: conta e usuário aparecem aqui só como ids. Tudo o que precisa das
